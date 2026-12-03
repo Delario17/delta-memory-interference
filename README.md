@@ -17,7 +17,27 @@
 
 ## 运行与结果
 
-当前阶段为方案与实验设计。计划使用 Python 和 PyTorch 在 CPU 上运行，由固定随机种子生成实验数据。实验入口实现后，本节将补充依赖版本、单步校验与完整实验的运行命令，以及主要结果图和数据汇总。
+### 第一阶段接口校验
+
+在仓库根目录使用 Python 3.10 和 PyTorch 2.12.0 CPU 版运行。
+
+```sh
+python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+python -B check_stage1.py
+```
+
+脚本用 `A → B → A` 的手算序列检查写前、写后矩阵、最新值记录和范数上限。写入上限为 `1`，第一步的候选范数刚好等于上限，后两步均触发缩放。第三步重写 A 后，A 的目标误差为 `0.4`，B 的读出漂移为 `0.6`，B 相对最新值的误差为 `0`。全部检查通过时输出 `Stage 1 checks passed.`。
+
+### 统一写入接口
+
+[memory_updates.py](memory_updates.py) 由盛浩宇负责。`initialize(rule, key_dim=..., value_dim=...)` 为每条序列初始化零矩阵 `S`，形状为 `(value_dim, key_dim)`。`read(state, query)` 返回 `S @ query`。
+
+- `write(rule, state, key, value, key_id, max_update_norm=...)` 接收 CPU `float64` 的一维键和值，写入键为单位向量，键 ID 使用整数或字符串。四种方法处理相同序列时使用同一范数上限。传 `None` 可关闭上限，传 `0` 表示本步矩阵更新为零。
+- 写入方法实现 `WriteRule` 的三个钩子。`initial_auxiliary` 初始化各自的辅助状态，`candidate_update` 使用 `step.target_before` 和旧辅助状态生成候选更新，`update_auxiliary` 在实际更新应用后返回新辅助状态。钩子把传入的张量和辅助状态当作只读。王祎可在辅助状态保存上一键和 ID，由公共写入入口对投影结果统一缩放。对角 IA-DeltaNet 可在辅助状态保存截至上一步的逐维平方和。
+- 写入返回 `state_before`、`state_after`、`applied_update`、`candidate_norm`、`applied_norm`、`scale` 和 `was_scaled`。下一步传入 `state_after`。即使预算为零或候选更新为零，仍会推进辅助状态。
+- 评测端独立维护每个 ID 的最新真实值。收到本步 `(key_id, value)` 后，用 `state_after` 的目标读出与当前值计算目标写后误差。历史键单步漂移来自两次读出的差，等价于 `applied_update @ query`。历史键最新值误差来自写后读出与该键最近一次输入值的差。运行端可直接记录实际范数 `applied_norm` 和缩放标记 `was_scaled`。
+
+第二阶段将接入三种正式对照方法和单键投影，并校验它们的单步公式。后续由序列评测和实验入口生成完整结果。
 
 ## 项目文档
 
