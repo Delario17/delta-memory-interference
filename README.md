@@ -37,6 +37,10 @@ python -B check_stage1.py
 - 写入返回 `state_before`、`state_after`、`applied_update`、`candidate_norm`、`applied_norm`、`scale` 和 `was_scaled`。下一步传入 `state_after`。即使预算为零或候选更新为零，仍会推进辅助状态。
 - 评测端独立维护每个 ID 的最新真实值。收到本步 `(key_id, value)` 后，用 `state_after` 的目标读出与当前值计算目标写后误差。历史键单步漂移来自两次读出的差，等价于 `applied_update @ query`。历史键最新值误差来自写后读出与该键最近一次输入值的差。运行端可直接记录实际范数 `applied_norm` 和缩放标记 `was_scaled`。
 
+三种对照方法位于 [baselines.py](baselines.py)，分别实例化 `AdditiveWriteRule()`、`DeltaRule()` 和 `DiagonalIADeltaRule()`。三者均由公共 `write()` 应用范数上限。对角 IA-DeltaNet 以全 1 向量初始化逐维平方和，用截至上一次写入的值计算本步方向，并在本步结束后累加当前键的平方。[论文第 3.4 节](https://arxiv.org/html/2611.34985v1#S3.SS4)
+
+运行 `python -B check_baselines.py` 可检查重复写入、对角状态的初始化与更新顺序，以及公共范数上限。
+
 第二阶段的单键投影使用 `ProjectedDeltaRule()` 接入相同的接口。运行 `python -B check_projected_delta.py` 可复现三键相似度扫描、范数缩放和投影边界校验。[单键投影接入说明](docs/写入接口与指标口径.md#接入单键投影)
 
 ## 项目文档
