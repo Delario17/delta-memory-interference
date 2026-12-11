@@ -37,7 +37,7 @@ python -B check_stage1.py
 - 写入返回 `state_before`、`state_after`、`applied_update`、`candidate_norm`、`applied_norm`、`scale` 和 `was_scaled`。下一步传入 `state_after`。即使预算为零或候选更新为零，仍会推进辅助状态。
 - 评测端独立维护每个 ID 的最新真实值。收到本步 `(key_id, value)` 后，用 `state_after` 的目标读出与当前值计算目标写后误差。历史键单步漂移来自两次读出的差，等价于 `applied_update @ query`。历史键最新值误差来自写后读出与该键最近一次输入值的差。运行端可直接记录实际范数 `applied_norm` 和缩放标记 `was_scaled`。
 
-第二阶段将接入三种正式对照方法和单键投影，并校验它们的单步公式。后续由序列评测和实验入口生成完整结果。
+第二阶段的单键投影使用 `ProjectedDeltaRule()` 接入相同的接口。运行 `python -B check_projected_delta.py` 可复现三键相似度扫描、范数缩放和投影边界校验。[单键投影接入说明](docs/写入接口与指标口径.md#接入单键投影)
 
 ## 项目文档
 
