@@ -1,0 +1,41 @@
+{
+  "mode": "full",
+  "methods": [
+    "additive",
+    "delta",
+    "diagonal_ia",
+    "projection"
+  ],
+  "rhos": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    0.9,
+    0.95,
+    0.99
+  ],
+  "budgets": [
+    1.0,
+    2.0,
+    4.0
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "sequences_per_seed": 32,
+  "rewrites": 128,
+  "key_dim": 32,
+  "value_dim": 16,
+  "groups": 4,
+  "keys_per_group": 6,
+  "same_group_probability": 0.75,
+  "python": "3.13.3",
+  "torch": "2.10.0+cpu",
+  "dtype": "float64",
+  "device": "cpu"
+}
