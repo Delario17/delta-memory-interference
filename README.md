@@ -17,16 +17,49 @@
 
 ## 运行与结果
 
-### 第一阶段接口校验
+### 复现实验
 
-在仓库根目录使用 Python 3.10 和 PyTorch 2.12.0 CPU 版运行。
+完整扫描使用 Python 3.13.3、PyTorch 2.10.0+cpu 和 Matplotlib 3.10.6。所有写入和评测均使用 CPU 上的 `float64`。在仓库根目录运行以下命令。
 
 ```sh
-python -m pip install --index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
+python -m pip install -r requirements.txt
 python -B check_stage1.py
+python -B check_baselines.py
+python -B check_projected_delta.py
+python -B check_sequence_eval.py
+python -B run_experiments.py --mode quick
+python -B run_experiments.py --mode full
 ```
 
-脚本用 `A → B → A` 的手算序列检查写前、写后矩阵、最新值记录和范数上限。写入上限为 `1`，第一步的候选范数刚好等于上限，后两步均触发缩放。第三步重写 A 后，A 的目标误差为 `0.4`，B 的读出漂移为 `0.6`，B 相对最新值的误差为 `0`。全部检查通过时输出 `Stage 1 checks passed.`。
+| 模式 | 同组相似度 | 范数上限 | 种子 | 每个种子、相似度的序列数 | 四种方法合计重写次数 |
+| --- | --- | --- | --- | ---: | ---: |
+| quick | 0、0.9、0.99 | 2 | 0 | 2 | 3,072 |
+| full | 0、0.25、0.5、0.75、0.9、0.95、0.99 | 1、2、4 | 0–4 | 32 | 1,720,320 |
+
+[实验入口](run_experiments.py) 对每个相似度和种子调用一次[序列生成器](sequences.py)，四种方法和各档预算复用相同的键、值与写入顺序。每条序列从零状态开始，先初始化 24 个键，再统计 128 次重写。完整扫描默认使用 4 个进程，可加 `--workers 1` 串行运行。用 `--output 路径` 指定独立输出目录。
+
+结果默认保存在 `results/quick/` 和 `results/full/`。每个目录中的 `config.json` 记录参数和环境，`raw/*.csv.gz` 按相似度和种子保存逐步记录，原始压缩文件在本地生成，不纳入 Git。用方法、预算、序列编号和步编号可定位一次写入。
+
+[逐种子结果](results/full/by_seed.csv) 分别统计同组异键、跨组和全部重写。[汇总表](results/full/summary.csv) 对各个种子的均值等权求平均，报告种子间样本标准差。快速实验只有一个种子，标准差留空。执行 `python -B plot_results.py results/full` 可从汇总表重绘主图。
+
+四种方法的主状态均为 16 × 32 的矩阵，占 4,096 字节。加法写入和普通 Delta Rule 无辅助状态。对角 IA-DeltaNet 额外保存 32 个逐维累积量，单键投影额外保存 32 维上一键及一个 ID，两者的辅助张量均占 256 字节。
+
+原始记录中的 `was_scaled` 表示写入时实际执行了缩放（`scale < 1`）。汇总表中的 `scaled_rate` 表示有效缩放次数占该组重写次数的比例。预算为正时，只有候选更新范数超过预算加 `1e-12` 才计入，以排除浮点舍入误差。预算为零时计入所有非零候选更新，不设上限时有效缩放率为零。
+
+### 固定预算下的记忆更新
+
+![三档预算下的目标误差、保护键漂移和其他键平均漂移](results/full/main.png)
+
+图中只统计连续两次写入同组不同键的情形。每行对应一个更新范数上限，误差棒表示五个种子间的样本标准差。
+
+当预算为 2、同组相似度为 0.99 时，单键投影将上一键的平均漂移从普通 Delta Rule 的 1.3813 降至数值精度范围内的零，其余 22 个键的平均漂移也从 0.2511 降至 0.0255。三键实验表明串扰可以转移到第三个键，而在这组多键序列中，保护上一键的主要代价是新值写入不足。此时所有同组投影更新都触发了缩放，目标写后误差从普通 Delta Rule 的近零升至 1.0229。
+
+上一键的读出保持不变时，它相对最新真实值的平均误差仍为 0.7618。单步漂移衡量本次写入造成的变化，读取误差还包含上次写入未能消除的残差。
+
+### 单步校验
+
+`check_stage1.py` 用 `A → B → A` 检查写前、写后矩阵、最新值记录和范数上限。上限为 `1` 时，第三步重写 A 后，A 的目标误差为 `0.4`，B 的读出漂移为 `0.6`，B 相对最新值的误差为 `0`。
 
 ### 统一写入接口
 
