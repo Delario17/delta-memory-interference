@@ -39,6 +39,8 @@ python -B check_stage1.py
 
 第二阶段的单键投影使用 `ProjectedDeltaRule()` 接入相同的接口。运行 `python -B check_projected_delta.py` 可复现三键相似度扫描、范数缩放和投影边界校验。[单键投影接入说明](docs/写入接口与指标口径.md#接入单键投影)
 
+多键序列生成与评测由王嘉乐负责（[sequences.py](sequences.py)、[evaluation.py](evaluation.py)）。运行 `python -B check_sequence_eval.py` 可校验 7 步可手算重复键短序列、固定种子多键生成（含随机正交旋转和组内/跨组余弦相似度）以及 `ProjectedDeltaRule` 在快速设定下的评测指标。[序列与评测接入说明](docs/写入接口与指标口径.md#接入序列生成与评测)
+
 ## 项目文档
 
 | 文档 | 内容 |
