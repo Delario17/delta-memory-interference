@@ -1,10 +1,12 @@
 """Verify hand-calculable repeated-key sequence, multi-key generator, and evaluator."""
 
+from dataclasses import replace
 from math import isclose, sqrt
 
 import torch
 from torch import Tensor
 
+from baselines import AdditiveWriteRule
 from evaluation import (
     ConfigKey,
     StepRecord,
@@ -23,6 +25,7 @@ from sequences import (
     DEFAULT_VALUE_DIM,
     FULL_RHOS,
     QUICK_RHOS,
+    WriteEvent,
     WriteSequence,
     build_short_hand_sequence,
     generate_key_bank,
@@ -385,9 +388,50 @@ def check_quick_multikey_eval() -> None:
     assert grouped == single_summaries
 
 
+def check_effective_scaling_rate() -> None:
+    rule = AdditiveWriteRule()
+    template = build_short_hand_sequence()
+    # Key 0 is the first coordinate axis, so each value below sets the candidate norm.
+    for budget, norms, raw_flags, effective_flags in (
+        (1.0, (1.0, 1.0000000000000002, 1.000001),
+         (False, True, True), (False, False, True)),
+        (0.0, (0.0, 1e-15), (False, True), (False, True)),
+        (None, (2.0,), (False,), (False,)),
+    ):
+        events = tuple(
+            WriteEvent(
+                step=index,
+                phase="rewrite",
+                key_id=0,
+                value=torch.tensor([norm, 0.0], dtype=torch.float64, device="cpu"),
+            )
+            for index, norm in enumerate(norms)
+        )
+        sequence = replace(template, events=events)
+        records = evaluate_sequence(rule, sequence, method="additive", max_update_norm=budget)
+        assert tuple(record.was_scaled for record in records) == raw_flags
+        for record, effective in zip(records, effective_flags, strict=True):
+            rate = summarize_records([record])["all"]["scaled_rate"]
+            _assert_close(rate, float(effective), f"effective scaling at cap={budget}, step={record.step}")
+        summaries = summarize_records(records)
+        _assert_close(
+            summaries["all"]["scaled_rate"], sum(effective_flags) / len(norms), f"cap={budget} rate"
+        )
+        assert summaries["cross_group"]["scaled_rate"] is None
+
+    (sequence,) = generate_sequences(seed=0, rho=0.9, num_sequences=1)
+    records = evaluate_sequence(rule, sequence, method="additive", max_update_norm=1.0)
+    summaries = summarize_records(records)
+    assert summaries["all"]["count"] == DEFAULT_NUM_REWRITES
+    for group, summary in summaries.items():
+        _assert_close(summary["scaled_rate"], 0.0, f"unit additive {group} rate")
+    print("Effective scaling checks passed (budget boundary, zero budget, no cap, unit additive).")
+
+
 def main() -> None:
     check_hand_sequence()
     check_multi_key_generator()
+    check_effective_scaling_rate()
     check_quick_multikey_eval()
     print("\nSequence and evaluation checks passed.")
 

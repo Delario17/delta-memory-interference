@@ -227,6 +227,16 @@ def _mean_non_null(values: list[float | None]) -> float | None:
     return sum(present) / len(present)
 
 
+def effectively_scaled(record: StepRecord) -> bool:
+    """Count scaling beyond float64 roundoff at a positive budget boundary."""
+    cap = record.max_update_norm
+    if cap is None:
+        return False
+    if cap == 0:
+        return record.candidate_norm > 0
+    return record.candidate_norm > cap + 1e-12
+
+
 def _summarize_subset(subset: list[StepRecord]) -> dict[str, float | int | None]:
     count = len(subset)
     if count == 0:
@@ -248,7 +258,7 @@ def _summarize_subset(subset: list[StepRecord]) -> dict[str, float | int | None]
         "protected_error": _mean_non_null([r.protected_error for r in subset]),
         "other_mean_error": _mean_non_null([r.other_mean_error for r in subset]),
         "applied_norm": sum(r.applied_norm for r in subset) / count,
-        "scaled_rate": sum(1 for r in subset if r.was_scaled) / count,
+        "scaled_rate": sum(1 for r in subset if effectively_scaled(r)) / count,
     }
 
 
