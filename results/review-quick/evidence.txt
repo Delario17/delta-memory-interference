@@ -1,0 +1,288 @@
+
+========================================================================================
+0. ENVIRONMENT, COMMIT & ARTIFACT INVENTORY
+========================================================================================
+Repository root      : .
+Git branch / commit  : wjl-paired-statistics-review @ b5a16e9965fccb1ee2cfb5673557c34d45dab29d (b5a16e9)
+Commit subject       : Merge pull request #6 from Delario17/wy/final-research-analysis
+Tracked dirty files  : 0
+Runtime environment  : Python 3.10.21, PyTorch 2.12.0
+results/full env     : Python 3.13.3, PyTorch 2.10.0+cpu
+results/review-quick : Python 3.10.21, PyTorch 2.12.0
+matplotlib status    : installed (3.10.6, from /tmp/review-quick-mpl/matplotlib)
+Quick output check:
+  - results/review-quick/config.json: PRESENT (441 bytes)
+  - results/review-quick/by_seed.csv: PRESENT (5769 bytes)
+  - results/review-quick/summary.csv: PRESENT (6189 bytes)
+  - results/review-quick/raw/rho_0.0_seed_0.csv.gz: PRESENT (79564 bytes)
+  - results/review-quick/raw/rho_0.9_seed_0.csv.gz: PRESENT (72175 bytes)
+  - results/review-quick/raw/rho_0.99_seed_0.csv.gz: PRESENT (72621 bytes)
+  - results/review-quick/main.png: PRESENT (118924 bytes, valid PNG)
+
+========================================================================================
+1. INDEPENDENT RECOMPUTATION FROM results/full/by_seed.csv
+========================================================================================
+Total rows in results/full/by_seed.csv: 1260
+Methods (4): ['additive', 'delta', 'diagonal_ia', 'projection']
+Rhos    (7): [0.0, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99]
+Budgets (3): [1.0, 2.0, 4.0]
+Seeds   (5): [0, 1, 2, 3, 4]
+Groups  (3): ['all', 'cross_group', 'same_group_diff_key']
+Independently aggregated summary cells: 252 (expected 252)
+
+--- 1A. Paired Delta vs Projection (same_group_diff_key, rho > 0) ---
+Paired positive-rho configs : 18 (expected 18)
+Paired per-seed rows        : 90 (expected 90)
+Per-seed event count mismatches between delta & projection: 0
+
+18-config comparison (projection - delta, using independently recomputed 5-seed means, tol=1e-12):
+  target_error      : lower= 0, tied= 2, higher=16 | min_diff=-5.958756e-17 (rho=0.25, B=4) | max_diff=1.022931e+00 (rho=0.99, B=2) | min_|diff|=5.811619e-17 (rho=0.5, B=4)
+    -> Tied target_error configs (|diff| <= 1e-12):
+       rho=0.25, budget=4: delta=2.661836e-16, projection=2.065960e-16, diff=-5.958756e-17
+       rho=0.5, budget=4: delta=2.807657e-16, projection=2.226495e-16, diff=-5.811619e-17
+    -> Smallest positive target_error diff among remaining 16 configs: 1.413060e-05 at (rho=0.75, budget=4)
+  other_mean_drift  : lower=18, tied= 0, higher= 0 | min_diff=-2.256241e-01 (rho=0.99, B=2) | max_diff=-1.014783e-02 (rho=0.25, B=1) | min_|diff|=1.014783e-02 (rho=0.25, B=1)
+  protected_error   : lower=18, tied= 0, higher= 0 | min_diff=-1.193421e+00 (rho=0.9, B=4) | max_diff=-9.748911e-02 (rho=0.25, B=1) | min_|diff|=9.748911e-02 (rho=0.25, B=1)
+  other_mean_error  : lower=18, tied= 0, higher= 0 | min_diff=-2.594806e-01 (rho=0.95, B=4) | max_diff=-3.849480e-02 (rho=0.25, B=1) | min_|diff|=3.849480e-02 (rho=0.25, B=1)
+  applied_norm      : lower= 0, tied= 0, higher=18 | min_diff=1.531973e-03 (rho=0.25, B=1) | max_diff=2.604757e+00 (rho=0.99, B=4) | min_|diff|=1.531973e-03 (rho=0.25, B=1)
+  protected_drift   : lower=18, tied= 0, higher= 0 | min_diff=-1.381291e+00 (rho=0.99, B=2) | max_diff=-2.489302e-01 (rho=0.25, B=1) | min_|diff|=2.489302e-01 (rho=0.25, B=1)
+  scaled_rate       : lower= 0, tied= 2, higher=16 | min_diff=0.000000e+00 (rho=0.25, B=4) | max_diff=1.000000e+00 (rho=0.99, B=2) | min_|diff|=0.000000e+00 (rho=0.25, B=4)
+
+90 per-seed pairs comparison (projection - delta, same_group_diff_key, rho > 0, tol=1e-12):
+  target_error      : lower= 0, tied=13, higher=77 | min=-8.859400e-17 (rho=0.25, B=4, s=3) | max=1.031182e+00 (rho=0.99, B=2, s=4)
+    -> Tied target_error per-seed pairs (13): 10 from (0.25,4)&(0.5,4) + 3 extra: [(0.75, 4.0, 2), (0.75, 4.0, 3), (0.75, 4.0, 4)]
+  other_mean_drift  : lower=90, tied= 0, higher= 0 | min=-2.259978e-01 (rho=0.99, B=2, s=3) | max=-1.013876e-02 (rho=0.25, B=1, s=4)
+  protected_error   : lower=90, tied= 0, higher= 0 | min=-1.195981e+00 (rho=0.9, B=4, s=0) | max=-9.556161e-02 (rho=0.25, B=1, s=4)
+  other_mean_error  : lower=90, tied= 0, higher= 0 | min=-2.677164e-01 (rho=0.95, B=4, s=3) | max=-3.685599e-02 (rho=0.25, B=1, s=1)
+  applied_norm      : lower= 0, tied= 0, higher=90 | min=1.175462e-03 (rho=0.25, B=1, s=2) | max=2.606584e+00 (rho=0.99, B=4, s=2)
+  protected_drift   : lower=90, tied= 0, higher= 0 | min=-1.383347e+00 (rho=0.99, B=2, s=3) | max=-2.488455e-01 (rho=0.25, B=1, s=0)
+
+--- 1B. Orthogonal Control (rho == 0) Paired Check (delta vs projection) ---
+  group=same_group_diff_key : pairs=15 (expected 15), max |proj - delta| across all 7 metrics = 4.440892e-16 (budget=2, seed=2, metric=applied_norm)
+  group=cross_group         : pairs=15 (expected 15), max |proj - delta| across all 7 metrics = 2.220446e-16 (budget=2, seed=1, metric=applied_norm)
+
+--- 1C. Independent Geometric Drift Formula Check ---
+by_seed.csv formula rows checked: 420 (expected 420)
+by_seed.csv max |observed - expected|: 3.261280e-16 at [method=projection, rho=0.99, budget=4, seed=1, group=same_group_diff_key]
+  - (delta     , cross_group         ): max_err=1.110223e-16 at [method=delta, rho=0.5, budget=4, seed=1, group=cross_group]
+  - (delta     , same_group_diff_key ): max_err=1.110223e-16 at [method=delta, rho=0.5, budget=4, seed=1, group=same_group_diff_key]
+  - (projection, cross_group         ): max_err=1.110223e-16 at [method=projection, rho=0.5, budget=4, seed=1, group=cross_group]
+  - (projection, same_group_diff_key ): max_err=3.261280e-16 at [method=projection, rho=0.99, budget=4, seed=1, group=same_group_diff_key]
+Recomputed summary formula cells checked: 84 (expected 84)
+Recomputed summary max |observed - expected|: 3.122502e-16 at [method=projection, rho=0.99, budget=4, group=same_group_diff_key]
+
+--- 1D. Independent Additive Budget=1 Effective Scaling Rate Check ---
+by_seed.csv additive budget=1 rows    : 105 (expected 105)
+  nonzero scaled_rate rows            : 0 (max |scaled_rate| = 0.000000e+00)
+  max |applied_norm - 1.0|            : 1.110223e-16
+Recomputed additive budget=1 cells    : 21 (expected 21)
+  nonzero scaled_rate_mean / std      : 0 / 0
+
+========================================================================================
+2. CROSS-CHECK AGAINST results/full/summary.csv AND RESEARCH DOC CODE
+========================================================================================
+Total rows in results/full/summary.csv: 252 (expected 252)
+Integer column (seeds, count) mismatches: 0
+Global max |recomputed - summary.csv| across all 252 x 14 float entries: 6.836408e-17
+  located at: method=additive, rho=0.95, budget=2, group=same_group_diff_key, col=protected_drift_std
+  - applied_norm_mean       : max_diff=0.000000e+00 (method=additive, rho=0.0, budget=1, group=same_group_diff_key, col=applied_norm_mean)
+  - applied_norm_std        : max_diff=5.860468e-18 (method=additive, rho=0.99, budget=1, group=all, col=applied_norm_std)
+  - other_mean_drift_mean   : max_diff=0.000000e+00 (method=additive, rho=0.0, budget=1, group=same_group_diff_key, col=other_mean_drift_mean)
+  - other_mean_drift_std    : max_diff=1.534290e-17 (method=additive, rho=0.9, budget=2, group=cross_group, col=other_mean_drift_std)
+  - other_mean_error_mean   : max_diff=0.000000e+00 (method=additive, rho=0.0, budget=1, group=same_group_diff_key, col=other_mean_error_mean)
+  - other_mean_error_std    : max_diff=6.938894e-18 (method=additive, rho=0.75, budget=1, group=all, col=other_mean_error_std)
+  - protected_drift_mean    : max_diff=0.000000e+00 (method=additive, rho=0.0, budget=1, group=same_group_diff_key, col=protected_drift_mean)
+  - protected_drift_std     : max_diff=6.836408e-17 (method=additive, rho=0.95, budget=2, group=same_group_diff_key, col=protected_drift_std)
+  - protected_error_mean    : max_diff=0.000000e+00 (method=additive, rho=0.0, budget=1, group=same_group_diff_key, col=protected_error_mean)
+  - protected_error_std     : max_diff=6.938894e-18 (method=additive, rho=0.75, budget=2, group=same_group_diff_key, col=protected_error_std)
+  - scaled_rate_mean        : max_diff=0.000000e+00 (method=additive, rho=0.0, budget=1, group=same_group_diff_key, col=scaled_rate_mean)
+  - scaled_rate_std         : max_diff=1.734723e-18 (method=projection, rho=0.99, budget=1, group=cross_group, col=scaled_rate_std)
+  - target_error_mean       : max_diff=0.000000e+00 (method=additive, rho=0.0, budget=1, group=same_group_diff_key, col=target_error_mean)
+  - target_error_std        : max_diff=1.387779e-17 (method=additive, rho=0.99, budget=1, group=same_group_diff_key, col=target_error_std)
+
+summary.csv additive budget=1 cells: 21 (expected 21), nonzero mean/std = 0/0, max |mean| = 0.000000e+00, max |std| = 0.000000e+00
+summary.csv geometric formula rows checked: 84 (expected 84), max |observed - expected| = 3.122502e-16 at [method=projection, rho=0.99, budget=4, group=same_group_diff_key]
+
+Key reported numbers check (docs & README vs summary.csv):
+  - rho=0.99, B=2, projection same_group_diff_key: count=15309, scaled_rate_mean=1.0, applied_norm_mean=2.0
+    formula(tau=2)=0.02551972338, summary=0.02551972338, |diff|=1.561251e-16, doc_text=0.02551972338
+  - rho=0.99, B=2, cross_group other_mean_drift_mean: delta=0.314327 (doc 0.3143), projection=0.293465 (doc 0.2935)
+  - rho=0.99, B=1, projection same_group: target_error=1.0954 +/- 0.0071, other_mean_drift=0.0128, other_mean_error=1.0468
+  - rho=0.99, B=2, projection same_group: target_error=1.0229 +/- 0.0064, other_mean_drift=0.0255, other_mean_error=1.0480
+  - rho=0.99, B=4, projection same_group: target_error=0.7623 +/- 0.0054, other_mean_drift=0.0510, other_mean_error=0.9611
+  - README Table (rho=0.99, B=2, same_group_diff_key, 4 methods):
+      additive   : target_err=4.6676, prot_drift=0.9900, other_drift=0.1800, prot_err=4.6666, other_err=4.2731, applied=1.0000
+      delta      : target_err=0.0000, prot_drift=1.3813, other_drift=0.2511, prot_err=1.3813, other_err=1.1983, applied=1.3952
+      diagonal_ia: target_err=0.0002, prot_drift=1.3729, other_drift=0.2880, prot_err=1.3730, other_err=1.2042, applied=1.5322
+      projection : target_err=1.0229, prot_drift=0.0000, other_drift=0.0255, prot_err=0.7618, other_err=1.0480, applied=2.0000
+
+--- 2B. Executing Exact Verification Code from docs/线性注意力中的记忆更新与串扰抑制.md ---
+Doc verification snippet exit code: 0
+  doc_output: target_error 0 2 16
+  doc_output: other_mean_drift 18 0 0
+  doc_output: protected_error 18 0 0
+  doc_output: other_mean_error 18 0 0
+  doc_output: applied_norm 0 0 18
+Cross-check result: doc verification snippet matches independent recomputation 100%.
+
+========================================================================================
+3. QUICK MODE RAW RECORD VALIDATION & PAIRED SAME-EVENT SAMPLING
+========================================================================================
+Total raw rewrite rows across quick raw/*.csv.gz : 3072 (expected 3072)
+Quick per-step geometric formula rows checked    : 1536 (expected 1536)
+Quick per-step formula max |observed - expected| : 3.989864e-16 at [rho_0.99_seed_0.csv.gz: method=projection, seq=1, step=102, grp=same_group_diff_key]
+Quick raw -> by_seed.csv check (36 rows): max |recomputed - by_seed| = 4.440892e-15 (('additive', 0.99, 2.0, 0, 'same_group_diff_key'), metric=protected_error)
+Quick by_seed.csv -> summary.csv check (36 rows, seeds=1, blank std): max |summary - by_seed| = 0.000000e+00
+
+rho_0.99_seed_0.csv.gz summary: 1024 rows total (256 steps/method x 4 methods; per method: same_group_diff_key=199, cross_group=57)
+
+----------------------------------------------------------------------------------------
+EVENT INSPECTION: SAME-GROUP REWRITE (same_group_diff_key) (rho=0.99, budget=2.0, seed=0, seq_id=0, step=25)
+----------------------------------------------------------------------------------------
+Event identity: seed=0, seq_id=0, step=25, phase=rewrite, key_id=21 (group 3), prev/protected_key_id=19 (group 3), pair_cosine=0.990000000000
+Other historical keys count: 22 (expected 22)
+  - Same group as current key (group 3): 4 keys = [18, 20, 22, 23]
+    max |cos(q, k) - rho| = 2.220446e-16, cos(q, p) range = [0.990000, 0.990000]
+  - Different group from current key: 18 keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    (all 18 keys belong to the other 3 groups, orthogonal to both k and p)
+    max |cos(q, k)| = 1.110223e-16
+
+  [DELTA] Raw StepRecord & Replay Check (max |replay - raw| = 0.000000e+00):
+    key_id=21 (g=3), prev_key_id=19, protected_key_id=19, same_key_id=False, same_group=True, same_group_diff_key=True, cross_group=False, num_other_keys=22
+    pair_cosine     = 0.99
+    pre_residual||e||= 1.6658076859337889
+    candidate_norm  = 1.6658076859337885
+    applied_norm    = 1.6658076859337885
+    scale           = 1.0 (was_scaled=False)
+    target_error    = 1.4630415500778255e-16
+    protected_drift = 1.649149609074451
+    protected_error = 1.6491496090744509
+    other_mean_drift= 0.29984538346808204
+    other_mean_error= 1.176974363270051
+    Formula substitutions & deviations:
+      candidate_norm  : ||e|| = 1.665807685934 | obs=1.665807685934 | |diff|=4.440892e-16
+      applied_norm    : min(cand, 2) = 1.665807685934 | obs=1.665807685934 | |diff|=4.440892e-16
+      target_error    : max(0, 1.665807685934 - 2) = 0.000000000000 | obs=1.463041550078e-16 | |diff|=1.463042e-16
+      protected_drift : 0.99*1.665807685934 = 1.649149609074 | obs=1.649149609074 | |diff|=4.440892e-16
+      other_mean_drift: (4/22)*0.99*1.665807685934 = 0.299845383468 | obs=0.299845383468 | |diff|=1.110223e-16
+    Readout error source verification (this-step drift vs error relative to latest truth):
+      Protected key p=19:
+        prev-step (24) target_error             = 1.828385376851e-16
+        pre-write error ||S_before p - v_latest(p)||          = 1.828385376851e-16 (|diff from prev target_error| = 0.000000e+00)
+        this-step drift ||S_after p - S_before p||            = 1.649149609074
+        post-write error ||S_after p - v_latest(p)||          = 1.649149609074
+        vector identity ||err_after - (err_before + dS p)||   = 1.868354e-16
+        |err_after - err_before| = 1.649150e+00, |err_after - drift| = 2.220446e-16
+      Other 22 keys (vector identity max err = 4.173732e-16):
+        All 22 keys : pre_err_mean=1.198841635699, step_drift_mean=0.299845383468, post_err_mean=1.176974363270
+        Same-group 4 keys ([18, 20, 22, 23]): pre_err_mean=1.486782712868, step_drift_mean=1.649149609074 (pred_each=1.649149609074, max|obs-pred|=4.440892e-16), post_err_mean=1.366512714510
+        Diff-group 18 keys: pre_err_mean=1.134854729661, step_drift_mean=9.513962e-17 (max=1.869234e-16), post_err_mean=1.134854729661, max |post_err - pre_err|=2.220446e-16
+
+  [PROJECTION] Raw StepRecord & Replay Check (max |replay - raw| = 0.000000e+00):
+    key_id=21 (g=3), prev_key_id=19, protected_key_id=19, same_key_id=False, same_group=True, same_group_diff_key=True, cross_group=False, num_other_keys=22
+    pair_cosine     = 0.99
+    pre_residual||e||= 0.9069825284956132
+    candidate_norm  = 6.429428677214774
+    applied_norm    = 1.9999999999999993
+    scale           = 0.3110696300415917 (was_scaled=True)
+    target_error    = 0.6248478089022954
+    protected_drift = 1.1714201148076235e-16
+    protected_error = 1.5322855656343386
+    other_mean_drift= 0.025519723380300143
+    other_mean_error= 1.102756836374635
+    Formula substitutions & deviations:
+      candidate_norm  : ||e||/sqrt(1-0.99^2) = 0.906982528496/0.141067359797 = 6.429428677215 | obs=6.429428677215 | |diff|=1.776357e-15
+      applied_norm    : min(cand, 2) = 2.000000000000 | obs=2.000000000000 | |diff|=6.661338e-16
+      target_error    : max(0, 0.906982528496 - 2*sqrt(1-0.99^2)) = 0.624847808902 | obs=0.624847808902 | |diff|=1.110223e-16
+      protected_drift : 0.0 (u^T p = 0) | obs=1.171420114808e-16 | |diff|=1.171420e-16
+      other_mean_drift: (4/22)*(0.99/1.99)*sqrt(1-0.99^2)*2.000000000000 = 0.025519723380 | obs=0.025519723380 | |diff|=4.510281e-17
+    Readout error source verification (this-step drift vs error relative to latest truth):
+      Protected key p=19:
+        prev-step (24) target_error             = 1.532285565634
+        pre-write error ||S_before p - v_latest(p)||          = 1.532285565634 (|diff from prev target_error| = 0.000000e+00)
+        this-step drift ||S_after p - S_before p||            = 1.171420114808e-16
+        post-write error ||S_after p - v_latest(p)||          = 1.532285565634
+        vector identity ||err_after - (err_before + dS p)||   = 1.805446e-16
+        |err_after - err_before| = 4.440892e-16, |err_after - drift| = 1.532286e+00
+      Other 22 keys (vector identity max err = 4.254991e-16):
+        All 22 keys : pre_err_mean=1.097398661048, step_drift_mean=0.025519723380, post_err_mean=1.102756836375
+        Same-group 4 keys ([18, 20, 22, 23]): pre_err_mean=0.985118865267, step_drift_mean=0.140358478592 (pred_each=0.140358478592, max|obs-pred|=8.326673e-17), post_err_mean=1.014588829563
+        Diff-group 18 keys: pre_err_mean=1.122349726777, step_drift_mean=5.491587e-17 (max=1.188969e-16), post_err_mean=1.122349726777, max |post_err - pre_err|=4.440892e-16
+
+----------------------------------------------------------------------------------------
+EVENT INSPECTION: CROSS-GROUP REWRITE (cross_group) (rho=0.99, budget=2.0, seed=0, seq_id=0, step=36)
+----------------------------------------------------------------------------------------
+Event identity: seed=0, seq_id=0, step=36, phase=rewrite, key_id=3 (group 0), prev/protected_key_id=23 (group 3), pair_cosine=1.387778780781e-16
+Other historical keys count: 22 (expected 22)
+  - Same group as current key (group 0): 5 keys = [0, 1, 2, 4, 5]
+    max |cos(q, k) - rho| = 2.220446e-16, cos(q, p) range = [8.326673e-17, 1.526557e-16]
+  - Different group from current key: 17 keys = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+    (split: 5 keys in protected group 3 = [18, 19, 20, 21, 22], 12 keys in other 2 groups = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+    max |cos(q, k)| = 1.110223e-16
+
+  [DELTA] Raw StepRecord & Replay Check (max |replay - raw| = 0.000000e+00):
+    key_id=3 (g=0), prev_key_id=23, protected_key_id=23, same_key_id=False, same_group=False, same_group_diff_key=False, cross_group=True, num_other_keys=22
+    pair_cosine     = 1.3877787807814457e-16
+    pre_residual||e||= 1.3989268553938246
+    candidate_norm  = 1.3989268553938246
+    applied_norm    = 1.3989268553938246
+    scale           = 1.0 (was_scaled=False)
+    target_error    = 2.5056998261368797e-16
+    protected_drift = 1.749922458732302e-16
+    protected_error = 2.447374537549229e-16
+    other_mean_drift= 0.3147585424636107
+    other_mean_error= 1.2766309435625323
+    Formula substitutions & deviations:
+      candidate_norm  : ||e|| = 1.398926855394 | obs=1.398926855394 | |diff|=0.000000e+00
+      applied_norm    : min(cand, 2) = 1.398926855394 | obs=1.398926855394 | |diff|=0.000000e+00
+      target_error    : max(0, 1.398926855394 - 2) = 0.000000000000 | obs=2.505699826137e-16 | |diff|=2.505700e-16
+      protected_drift : 0.0 (k^T p = 0) | obs=1.749922458732e-16 | |diff|=1.749922e-16
+      other_mean_drift: (5/22)*0.99*1.398926855394 = 0.314758542464 | obs=0.314758542464 | |diff|=1.665335e-16
+    Readout error source verification (this-step drift vs error relative to latest truth):
+      Protected key p=23:
+        prev-step (35) target_error             = 1.755416734288e-16
+        pre-write error ||S_before p - v_latest(p)||          = 1.755416734288e-16 (|diff from prev target_error| = 0.000000e+00)
+        this-step drift ||S_after p - S_before p||            = 1.749922458732e-16
+        post-write error ||S_after p - v_latest(p)||          = 2.447374537549e-16
+        vector identity ||err_after - (err_before + dS p)||   = 1.625303e-16
+        |err_after - err_before| = 6.919578e-17, |err_after - drift| = 6.974521e-17
+      Other 22 keys (vector identity max err = 4.335560e-16):
+        All 22 keys : pre_err_mean=1.200508478199, step_drift_mean=0.314758542464, post_err_mean=1.276630943563
+        Same-group 5 keys ([0, 1, 2, 4, 5]): pre_err_mean=1.035963557314, step_drift_mean=1.384937586840 (pred_each=1.384937586840, max|obs-pred|=2.220446e-16), post_err_mean=1.370902404912
+        Diff-group 17 keys: pre_err_mean=1.248904043166, step_drift_mean=9.501390e-17 (max=1.632721e-16), post_err_mean=1.248904043166, max |post_err - pre_err|=4.440892e-16
+
+  [PROJECTION] Raw StepRecord & Replay Check (max |replay - raw| = 0.000000e+00):
+    key_id=3 (g=0), prev_key_id=23, protected_key_id=23, same_key_id=False, same_group=False, same_group_diff_key=False, cross_group=True, num_other_keys=22
+    pair_cosine     = 1.3877787807814457e-16
+    pre_residual||e||= 1.4010178364361527
+    candidate_norm  = 1.4010178364361532
+    applied_norm    = 1.4010178364361532
+    scale           = 1.0 (was_scaled=False)
+    target_error    = 2.658601680564645e-16
+    protected_drift = 1.2003484242688457e-16
+    protected_error = 0.7768934935972068
+    other_mean_drift= 0.31522901319813446
+    other_mean_error= 1.1408901280380699
+    Formula substitutions & deviations:
+      candidate_norm  : ||e|| = 1.401017836436 | obs=1.401017836436 | |diff|=4.440892e-16
+      applied_norm    : min(cand, 2) = 1.401017836436 | obs=1.401017836436 | |diff|=4.440892e-16
+      target_error    : max(0, 1.401017836436 - 2) = 0.000000000000 | obs=2.658601680565e-16 | |diff|=2.658602e-16
+      protected_drift : 0.0 (k^T p = 0) | obs=1.200348424269e-16 | |diff|=1.200348e-16
+      other_mean_drift: (5/22)*0.99*1.401017836436 = 0.315229013198 | obs=0.315229013198 | |diff|=0.000000e+00
+    Readout error source verification (this-step drift vs error relative to latest truth):
+      Protected key p=23:
+        prev-step (35) target_error             = 0.776893493597
+        pre-write error ||S_before p - v_latest(p)||          = 0.776893493597 (|diff from prev target_error| = 0.000000e+00)
+        this-step drift ||S_after p - S_before p||            = 1.200348424269e-16
+        post-write error ||S_after p - v_latest(p)||          = 0.776893493597
+        vector identity ||err_after - (err_before + dS p)||   = 1.396425e-16
+        |err_after - err_before| = 0.000000e+00, |err_after - drift| = 7.768935e-01
+      Other 22 keys (vector identity max err = 5.259045e-16):
+        All 22 keys : pre_err_mean=1.064034446463, step_drift_mean=0.315229013198, post_err_mean=1.140890128038
+        Same-group 5 keys ([0, 1, 2, 4, 5]): pre_err_mean=1.009007039970, step_drift_mean=1.387007658072 (pred_each=1.387007658072, max|obs-pred|=2.220446e-16), post_err_mean=1.347172038899
+        Diff-group 17 keys: pre_err_mean=1.080218977785, step_drift_mean=8.218163e-17 (max=1.376844e-16), post_err_mean=1.080218977785, max |post_err - pre_err|=4.440892e-16
+
+========================================================================================
+4. OVERALL VERIFICATION RESULT
+========================================================================================
+ALL INDEPENDENT RECOMPUTATION, CROSS-CHECK, AND STEP-SAMPLING ASSERTIONS PASSED.
