@@ -144,7 +144,11 @@ python -B run_experiments.py --mode full
 5. Fang 等（ICLR 2025），[AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models](https://proceedings.iclr.cc/paper_files/paper/2025/hash/29c8c615b3187ee995029284702d3f43-Abstract-Conference.html)。第 3.1–3.3 节介绍保护已有知识的零空间投影，启发了本项目的单键约束。
 6. Chu 等（2026，arXiv 预印本），[Interference-Aware DeltaNet for Streaming Data](https://arxiv.org/abs/2611.34985)。第 2.2 节分析历史键串扰，第 3.4 节给出本项目采用的对角基线。
 
-本项目用合成键值序列直接检验写入规则。实验数据由随机种子生成，运行过程无需预训练权重。
+### 代码与数据来源
+
+三种基线按 Yang 等和 Chu 等的公式实现。单键投影借鉴 AlphaEdit 的零空间约束，将保护对象设为上一次写入的键。多键实验沿用 Schlag 等重复键任务中读取最新值的目标，由[序列生成器](sequences.py)按固定种子生成键、值和写入顺序，实验无需外部数据集或预训练权重。
+
+核对仓库源码、提交历史和 PR 记录后，未发现直接复制或改编第三方实现的记录。[各模块的源码与提交记录](docs/写入接口与指标口径.md#代码来源与许可证)列出了实现依据和分工。项目直接使用的第三方 Python 包及其许可证如下。
 
 | 依赖 | 用途 | 许可证 |
 | --- | --- | --- |
