@@ -9,17 +9,92 @@
 | C | 王嘉乐 | 241250004 | 多键序列生成、最新值记录和评测 |
 | D | 朱雨乐 | 241250011 | 实验入口、结果汇总与绘图、交叉复现 |
 
-## 项目背景
+## 保护上一键后，干扰去了哪里？
 
-线性注意力可以用固定大小的状态矩阵保存上下文中的键值关系。一条旧记录更新时，沿当前键写入的修正也可能改变其他键的读出。**在相同的单步更新预算下，保护一个历史键会怎样影响目标键和其他历史键的读取？**
+假设记忆里保存着两场会议的时间。把会议 A 改到周五时，怎样让刚写入的会议 B 仍读出原来的时间？在线性注意力的递归记忆中，多个键共享一个状态矩阵。沿 A 的方向更新矩阵时，与 A 相似的键也会受到影响。我们研究**在相同的单步更新范数上限下，保护上一键要付出什么代价**。
 
-我们复现 Delta Rule，再把它的写入方向投影到与受保护键正交的子空间。实验比较加法写入、普通 Delta Rule、对角 IA-DeltaNet 和单键投影。先用三个键校验串扰和更新范数的公式，再用共享的多键序列测量目标误差、历史键漂移和最新值读取误差。
+单键投影让上一键的读出保持不变。第三个键受到的影响取决于三个键的相对方向。在三键实验中，原本不受影响的第三键出现漂移。在组内等相似度的 24 键实验中，其他键平均漂移反而下降，代价主要体现在新值写入不足。当相似度为 0.99 时，为完成同样的目标修正，投影所需的更新范数是普通 Delta Rule 的 **7.09 倍**。
 
-## 运行与结果
+## 方法
 
-### 复现实验
+用矩阵 $S$ 保存记忆，查询单位键 $q$ 时读出 $Sq$。将新值 $v$ 写到单位键 $k$，写前残差为 $e=v-Sk$。固定步长为 1，普通 Delta Rule 的候选更新是 $ek^\top$，因此另一键 $p$ 的读出会改变 $e(k^\top p)$。[线性注意力的递归形式](https://proceedings.mlr.press/v119/katharopoulos20a.html) · [Delta Rule 的矩阵形式](https://papers.nips.cc/paper_files/paper/2024/file/d13a3eae72366e61dfdc7eea82eeb685-Paper-Conference.pdf#page=3)
 
-完整扫描使用 Python 3.13.3、PyTorch 2.10.0+cpu 和 Matplotlib 3.10.6。所有写入和评测均使用 CPU 上的 `float64`。在仓库根目录运行以下命令。
+受 [AlphaEdit 的零空间投影](https://openreview.net/pdf/603d5074d070d2a044477e975703809626e3557e.pdf#page=4)启发，我们保留误差修正，只改变写入方向。设上一事件的键为 $p$，其 ID 与当前键不同。令 $\rho=k^\top p$。要求 $u^\top p=0$ 保护上一键，同时要求 $u^\top k=1$ 保留目标修正。两键不共线时，满足这两个条件的最短方向给出
+
+$$
+u=\frac{k-\rho p}{1-\rho^2},\qquad
+\Delta S_{\mathrm{proj}}=eu^\top.
+$$
+
+在相同的非零残差下，投影候选更新的 Frobenius 范数是普通 Delta Rule 的 $1/\sqrt{1-\rho^2}$ 倍。四种方法的候选更新超过预算 $\tau$ 时都等比缩小到上限。投影仍保护上一键，但目标写后误差变为
+
+$$
+\lVert S^+k-v\rVert_2=\max\left(0,\lVert e\rVert_2-\tau\sqrt{1-\rho^2}\right).
+$$
+
+首步和连续写入同一 ID 时采用普通 Delta Rule。不同 ID 的键近乎共线、正交分量平方范数不超过 $10^{-12}$ 时，本步矩阵更新取零。[单键投影实现](projected_delta.py) · [推导与边界条件](docs/线性注意力中的记忆更新与串扰抑制.md)
+
+| 写入规则 | 候选更新 | 辅助状态 |
+| --- | --- | --- |
+| 加法写入 | $vk^\top$ | 无 |
+| 普通 Delta Rule | $ek^\top$ | 无 |
+| 对角 IA-DeltaNet | $eu^\top$，用历史键逐维平方和预调节并归一化写入方向 | 32 维累加向量 |
+| 单键投影 | $eu^\top$，沿与上一键正交的方向写入 | 32 维上一键和一个 ID |
+
+四种方法共用 $16\times32$ 的 CPU `float64` 矩阵，主状态占 4,096 字节。后两种方法各增加 256 字节的辅助张量。对角 IA-DeltaNet 按[原文第 3.4 节式（15）和（16）](https://arxiv.org/html/2611.34985v1#S3.SS4)实现，先用写前累加向量计算方向，再累加当前键的平方。[三种对照实现](baselines.py) · [公共写入接口](memory_updates.py)
+
+## 实验结果
+
+### 三键实验中，第三键为什么会出现漂移？
+
+固定写前矩阵和单位残差，写入 A，保护 B。第三键 C 与 A 正交，却与 B 在 A 的正交补上的投影有重叠。普通 Delta Rule 对 C 的漂移为零。投影为了抵消 B 上的变化，引入了沿这个方向的更新。取 A 和 B 的相似度为 0.99、预算为 2，投影后 B 的漂移小于 $10^{-12}$，C 的漂移为 **1.4001**，A 的写后误差为 **0.7179**。[三键校验](check_projected_delta.py)
+
+### 多键实验中，为什么其他键的平均漂移反而下降？
+
+我们沿用[重复键任务](https://proceedings.mlr.press/v139/schlag21a/schlag21a.pdf#page=7)中读取最新值的目标，构造 4 组、每组 6 个单位键。同组异键的余弦相似度均为 $\rho$，跨组键正交。每条序列先按随机顺序为全部 24 个键各写入一次，再重写 128 步。每步以 75% 的概率选上一键所在组的另一个键，否则从其他组抽取。各方法和预算复用相同的键、单位值向量与写入顺序。[序列生成](sequences.py) · [逐步评测](evaluation.py)
+
+下图只统计连续写入同组异键的重写步。每行对应一个范数上限，误差棒为五个种子间的样本标准差。**漂移**衡量本步写前、写后读出之间的距离，**读取误差**衡量写后读出与最近输入真值之间的距离。两者均用欧氏距离。
+
+![三档范数预算下四种方法的目标写后误差、上一键单步漂移和其余键平均单步漂移](results/full/main.png)
+
+同组重写时，第三个同组键 $q$ 与当前键和上一键的内积都为 $\rho$，所以 $u^\top q=\rho/(1+\rho)$。其余 22 个键中，4 个与当前键同组，18 个与写入方向正交。投影更新缩放到预算上限时，其他键的平均漂移为
+
+$$
+D_{\mathrm{other}}=\frac{4}{22}\frac{\rho}{1+\rho}\,\tau\sqrt{1-\rho^2}.
+$$
+
+当 $\rho=0.99$、$\tau=2$ 时，全部 15,309 次同组投影重写均触发有效缩放。上式预测 **0.02552**，与[完整汇总表](results/full/summary.csv)一致。下表为该配置的五个种子等权均值，约零表示小于 $10^{-12}$。
+
+| 方法 | 目标写后误差 | 上一键漂移 | 其他键平均漂移 | 上一键读取误差 | 其他键平均读取误差 | 实际更新范数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 加法写入 | 4.6676 | 0.9900 | 0.1800 | 4.6666 | 4.2731 | 1.0000 |
+| 普通 Delta Rule | 约零 | 1.3813 | 0.2511 | 1.3813 | 1.1983 | 1.3952 |
+| 对角 IA-DeltaNet | 0.0002 | 1.3729 | 0.2880 | 1.3730 | 1.2042 | 1.5322 |
+| 单键投影 | 1.0229 | 约零 | 0.0255 | 0.7618 | 1.0480 | 2.0000 |
+
+投影保留了上一键在本步开始时的读出。若上次写入时已留下残差，这次保护也会把残差保留下来。这解释了上一键漂移接近零、读取误差仍有 0.7618 的现象。
+
+### 放宽预算后，谁受益？
+
+固定相似度 0.99，仍只统计同组异键。下表列出单键投影的均值，目标误差一列同时报告种子间样本标准差。
+
+| 预算 | 目标写后误差 | 上一键漂移 | 其他键平均漂移 | 其他键平均读取误差 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.0954 ± 0.0071 | 约零 | 0.0128 | 1.0468 |
+| 2 | 1.0229 ± 0.0064 | 约零 | 0.0255 | 1.0480 |
+| 4 | 0.7623 ± 0.0054 | 约零 | 0.0510 | 0.9611 |
+
+放宽预算让当前键更接近目标值，也让其他同组键在这一步移动得更多。预算从 2 增至 4 时，其他键平均单步漂移翻倍，相对最新值的平均读取误差却下降了。评价记忆保留需要同时观察这两个量。
+
+## 结论与适用范围
+
+在 6 档正相似度与 3 档预算组成的 **18 个同组配置**中，相比普通 Delta Rule，单键投影的其他键平均漂移、上一键及其他键的最新值读取误差均更低，实际更新范数均更大。目标写后误差在 16 个配置中更大，在预算 4、相似度 0.25 和 0.5 的两个配置中差异小于 $10^{-12}$。[逐种子数据](results/full/by_seed.csv) · [完整推导和复核方法](docs/线性注意力中的记忆更新与串扰抑制.md#结果复核)
+
+上述比较针对合成序列中的单步写入。组内等相似度决定了第三键的串扰系数，换成三键实验的几何关系，漂移就可能增加。这里每步只保护上一键，后续可在非等相似度的键分布上检验哪些键会承担额外漂移。
+
+## 复现实验
+
+完整扫描使用 Python 3.13.3、PyTorch 2.10.0+cpu 和 Matplotlib 3.10.6。所有写入和评测均使用 CPU 上的 `float64`。在仓库根目录运行以下命令。四个校验脚本依次检查公共接口、三种基线、三键投影和序列评测。快速实验和完整扫描可独立运行。
 
 ```sh
 python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.10.0
@@ -32,51 +107,18 @@ python -B run_experiments.py --mode quick
 python -B run_experiments.py --mode full
 ```
 
-| 模式 | 同组相似度 | 范数上限 | 种子 | 每个种子、相似度的序列数 | 四种方法合计重写次数 |
+| 模式 | 同组相似度 | 范数上限 | 种子 | 每个种子和相似度的序列数 | 四种方法合计重写次数 |
 | --- | --- | --- | --- | ---: | ---: |
 | quick | 0、0.9、0.99 | 2 | 0 | 2 | 3,072 |
 | full | 0、0.25、0.5、0.75、0.9、0.95、0.99 | 1、2、4 | 0–4 | 32 | 1,720,320 |
 
 [实验入口](run_experiments.py) 对每个相似度和种子调用一次[序列生成器](sequences.py)，四种方法和各档预算复用相同的键、值与写入顺序。每条序列从零状态开始，先初始化 24 个键，再统计 128 次重写。完整扫描默认使用 4 个进程，可加 `--workers 1` 串行运行。用 `--output 路径` 指定独立输出目录。
 
-结果默认保存在 `results/quick/` 和 `results/full/`。每个目录中的 `config.json` 记录参数和环境，`raw/*.csv.gz` 按相似度和种子保存逐步记录，原始压缩文件在本地生成，不纳入 Git。用方法、预算、序列编号和步编号可定位一次写入。
+结果默认保存在 `results/quick/` 和 `results/full/`。每个目录中的 `config.json` 记录参数和环境，`raw/*.csv.gz` 按相似度和种子保存逐步记录，原始压缩文件在本地生成，不纳入 Git。在对应文件内用方法、预算、序列编号和步编号定位一次写入。
 
 [逐种子结果](results/full/by_seed.csv) 分别统计同组异键、跨组和全部重写。[汇总表](results/full/summary.csv) 对各个种子的均值等权求平均，报告种子间样本标准差。快速实验只有一个种子，标准差留空。执行 `python -B plot_results.py results/full` 可从汇总表重绘主图。
 
-四种方法的主状态均为 16 × 32 的矩阵，占 4,096 字节。加法写入和普通 Delta Rule 无辅助状态。对角 IA-DeltaNet 额外保存 32 个逐维累积量，单键投影额外保存 32 维上一键及一个 ID，两者的辅助张量均占 256 字节。
-
 原始记录中的 `was_scaled` 表示写入时实际执行了缩放（`scale < 1`）。汇总表中的 `scaled_rate` 表示有效缩放次数占该组重写次数的比例。预算为正时，只有候选更新范数超过预算加 `1e-12` 才计入，以排除浮点舍入误差。预算为零时计入所有非零候选更新，不设上限时有效缩放率为零。
-
-### 固定预算下的记忆更新
-
-![三档预算下的目标误差、保护键漂移和其他键平均漂移](results/full/main.png)
-
-图中只统计连续两次写入同组不同键的情形。每行对应一个更新范数上限，误差棒表示五个种子间的样本标准差。
-
-当预算为 2、同组相似度为 0.99 时，单键投影将上一键的平均漂移从普通 Delta Rule 的 1.3813 降至数值精度范围内的零，其余 22 个键的平均漂移也从 0.2511 降至 0.0255。三键实验表明串扰可以转移到第三个键，而在这组多键序列中，保护上一键的主要代价是新值写入不足。此时所有同组投影更新都触发了缩放，目标写后误差从普通 Delta Rule 的近零升至 1.0229。
-
-上一键的读出保持不变时，它相对最新真实值的平均误差仍为 0.7618。单步漂移衡量本次写入造成的变化，读取误差还包含上次写入未能消除的残差。
-
-### 单步校验
-
-`check_stage1.py` 用 `A → B → A` 检查写前、写后矩阵、最新值记录和范数上限。上限为 `1` 时，第三步重写 A 后，A 的目标误差为 `0.4`，B 的读出漂移为 `0.6`，B 相对最新值的误差为 `0`。
-
-### 统一写入接口
-
-[memory_updates.py](memory_updates.py) 由盛浩宇负责。`initialize(rule, key_dim=..., value_dim=...)` 为每条序列初始化零矩阵 `S`，形状为 `(value_dim, key_dim)`。`read(state, query)` 返回 `S @ query`。
-
-- `write(rule, state, key, value, key_id, max_update_norm=...)` 接收 CPU `float64` 的一维键和值，写入键为单位向量，键 ID 使用整数或字符串。四种方法处理相同序列时使用同一范数上限。传 `None` 可关闭上限，传 `0` 表示本步矩阵更新为零。
-- 写入方法实现 `WriteRule` 的三个钩子。`initial_auxiliary` 初始化各自的辅助状态，`candidate_update` 使用 `step.target_before` 和旧辅助状态生成候选更新，`update_auxiliary` 在实际更新应用后返回新辅助状态。钩子把传入的张量和辅助状态当作只读。王祎可在辅助状态保存上一键和 ID，由公共写入入口对投影结果统一缩放。对角 IA-DeltaNet 可在辅助状态保存截至上一步的逐维平方和。
-- 写入返回 `state_before`、`state_after`、`applied_update`、`candidate_norm`、`applied_norm`、`scale` 和 `was_scaled`。下一步传入 `state_after`。即使预算为零或候选更新为零，仍会推进辅助状态。
-- 评测端独立维护每个 ID 的最新真实值。收到本步 `(key_id, value)` 后，用 `state_after` 的目标读出与当前值计算目标写后误差。历史键单步漂移来自两次读出的差，等价于 `applied_update @ query`。历史键最新值误差来自写后读出与该键最近一次输入值的差。运行端可直接记录实际范数 `applied_norm` 和缩放标记 `was_scaled`。
-
-三种对照方法位于 [baselines.py](baselines.py)，分别实例化 `AdditiveWriteRule()`、`DeltaRule()` 和 `DiagonalIADeltaRule()`。三者均由公共 `write()` 应用范数上限。对角 IA-DeltaNet 以全 1 向量初始化逐维平方和，用截至上一次写入的值计算本步方向，并在本步结束后累加当前键的平方。[论文第 3.4 节](https://arxiv.org/html/2611.34985v1#S3.SS4)
-
-运行 `python -B check_baselines.py` 可检查重复写入、对角状态的初始化与更新顺序，以及公共范数上限。
-
-第二阶段的单键投影使用 `ProjectedDeltaRule()` 接入相同的接口。运行 `python -B check_projected_delta.py` 可复现三键相似度扫描、范数缩放和投影边界校验。[单键投影接入说明](docs/写入接口与指标口径.md#接入单键投影)
-
-多键序列生成与评测由王嘉乐负责（[sequences.py](sequences.py)、[evaluation.py](evaluation.py)）。运行 `python -B check_sequence_eval.py` 可校验 7 步可手算重复键短序列、固定种子多键生成（含随机正交旋转和组内/跨组余弦相似度）以及 `ProjectedDeltaRule` 在快速设定下的评测指标。[序列与评测接入说明](docs/写入接口与指标口径.md#接入序列生成与评测)
 
 ## 项目文档
 
@@ -84,11 +126,22 @@ python -B run_experiments.py --mode full
 | --- | --- |
 | [课程作业要求](docs/2026大模型技术基础课程大作业.docx) | 评分、仓库和 Moodle 提交要求 |
 | [研究方案](docs/线性注意力中的记忆更新与串扰抑制.md) | 数学推导、对照方法、实验设定和完整参考资料 |
+| [写入接口与指标口径](docs/写入接口与指标口径.md) | 状态、辅助变量、缩放和逐步评测示例 |
 | [任务分配](docs/任务分配.md) | 四位成员的职责、交付物和交接关系 |
 | [实验计划](docs/实验计划.md) | 实施次序、建议日期和各阶段验收标准 |
 
-## 主要参考资料
+## 参考文献与开源依赖
 
-- Schlag、Irie 和 Schmidhuber 提出了线性 Transformer 中的误差修正写入规则，并在重复键任务中验证了它。[Linear Transformers Are Secretly Fast Weight Programmers](https://proceedings.mlr.press/v139/schlag21a.html)
-- Fang 等人在语言模型参数编辑中使用零空间投影来保护已有知识。[AlphaEdit](https://proceedings.iclr.cc/paper_files/paper/2025/hash/29c8c615b3187ee995029284702d3f43-Abstract-Conference.html)
-- Chu 等人在 arXiv 预印本中分析了 DeltaNet 的历史键串扰，并提出基于历史键二阶矩的写入方向。[Interference-Aware DeltaNet for Streaming Data](https://arxiv.org/abs/2611.34985)
+1. Widrow 与 Hoff（1960），[Adaptive Switching Circuits](https://isl.stanford.edu/~widrow/papers/c1960adaptiveswitching.pdf#page=4)。第 E 节式（13）给出误差梯度。
+2. Katharopoulos 等（ICML 2020），[Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention](https://proceedings.mlr.press/v119/katharopoulos20a.html)。线性注意力的递归形式。
+3. Schlag、Irie 与 Schmidhuber（ICML 2021），[Linear Transformers Are Secretly Fast Weight Programmers](https://proceedings.mlr.press/v139/schlag21a.html)。第 4.2 节的更新规则和第 6.1.2 节的重复键任务。
+4. Yang 等（NeurIPS 2024），[Parallelizing Linear Transformers with the Delta Rule over Sequence Length](https://papers.nips.cc/paper_files/paper/2024/hash/d13a3eae72366e61dfdc7eea82eeb685-Abstract-Conference.html)。第 2.2 节的矩阵更新式和在线回归解释。
+5. Fang 等（ICLR 2025），[AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models](https://proceedings.iclr.cc/paper_files/paper/2025/hash/29c8c615b3187ee995029284702d3f43-Abstract-Conference.html)。第 3.1–3.3 节介绍保护已有知识的零空间投影，启发了本项目的单键约束。
+6. Chu 等（2026，arXiv 预印本），[Interference-Aware DeltaNet for Streaming Data](https://arxiv.org/abs/2611.34985)。第 2.2 节分析历史键串扰，第 3.4 节给出本项目采用的对角基线。
+
+本项目用合成键值序列直接检验写入规则。实验数据由随机种子生成，运行过程无需预训练权重。
+
+| 依赖 | 用途 | 许可证 |
+| --- | --- | --- |
+| [PyTorch 2.10.0](https://github.com/pytorch/pytorch/tree/v2.10.0) | 张量计算、随机采样和递归更新 | [BSD-3-Clause](https://github.com/pytorch/pytorch/blob/v2.10.0/LICENSE) |
+| [Matplotlib 3.10.6](https://github.com/matplotlib/matplotlib/tree/v3.10.6) | 绘制实验结果 | [Matplotlib License](https://matplotlib.org/3.10.6/project/license.html) |
