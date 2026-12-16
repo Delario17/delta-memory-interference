@@ -49,6 +49,10 @@ $$
 
 固定写前矩阵和单位残差，写入 A，保护 B。第三键 C 与 A 正交，却与 B 在 A 的正交补上的投影有重叠。普通 Delta Rule 对 C 的漂移为零。投影为了抵消 B 上的变化，引入了沿这个方向的更新。取 A 和 B 的相似度为 0.99、预算为 2，投影后 B 的漂移小于 $10^{-12}$，C 的漂移为 **1.4001**，A 的写后误差为 **0.7179**。[三键校验](check_projected_delta.py)
 
+![三键实验中的候选更新范数、保护键漂移及第三键漂移](results/three_keys.png)
+
+图中固定残差为 $(0.6, 0.8)$，范数预算为 2。候选更新范数在缩放前计算，两个漂移使用实际应用预算后的更新计算。图中各点使用公共写入接口计算。
+
 ### 多键实验中，为什么其他键的平均漂移反而下降？
 
 我们沿用[重复键任务](https://proceedings.mlr.press/v139/schlag21a/schlag21a.pdf#page=7)中读取最新值的目标，构造 4 组、每组 6 个单位键。同组异键的余弦相似度均为 $\rho$，跨组键正交。每条序列先按随机顺序为全部 24 个键各写入一次，再重写 128 步。每步以 75% 的概率选上一键所在组的另一个键，否则从其他组抽取。各方法和预算复用相同的键、单位值向量与写入顺序。[序列生成](sequences.py) · [逐步评测](evaluation.py)
@@ -103,6 +107,7 @@ python -B check_stage1.py
 python -B check_baselines.py
 python -B check_projected_delta.py
 python -B check_sequence_eval.py
+python -B plot_three_keys.py
 python -B run_experiments.py --mode quick
 python -B run_experiments.py --mode full
 ```

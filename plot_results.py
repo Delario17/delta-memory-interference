@@ -40,8 +40,9 @@ def plot(out):
                 ax.set_ylabel(f"Budget {budget:g}", fontweight="bold")
             ax.grid(axis="y", alpha=.22)
             ax.spines[["top", "right"]].set_visible(False)
-            ticks = [0, .25, .5, .75, .9, .99] if len(x) > 3 else x
-            ax.set_xticks(ticks, [f"{v:g}" for v in ticks], rotation=35, ha="right")
+            ticks = sorted({float(r["rho"]) for r in data})
+            ax.set_xticks(ticks, [f"{v:g}" for v in ticks], rotation=65, ha="right",
+                          fontsize=8)
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=4, frameon=False)
     fig.supxlabel("Within-group cosine similarity", fontsize=11)
     fig.tight_layout(rect=(0, .035, 1, 1 - .5 / fig.get_figheight()))
